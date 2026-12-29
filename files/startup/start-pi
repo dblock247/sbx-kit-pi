@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+
+startup_dir=$(dirname -- "${BASH_SOURCE[0]}")
+profile=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
+# Pi also accepts an explicit profile override on the command line.
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+    case ${args[i]} in
+        --) break ;;
+        --agent-dir)
+            if (( i + 1 < ${#args[@]} )); then profile=${args[++i]}; fi ;;
+    esac
+done
+case $profile in
+    '~') profile=$HOME ;;
+    '~/'*) profile=$HOME/${profile:2} ;;
+esac
+
+mkdir -p -- "$profile"
+policy=$(<"$startup_dir/APPEND_SYSTEM.md")
+append_file=$profile/APPEND_SYSTEM.md
+(
+    # Serialize launches sharing the same profile, without adding a lock file.
+    flock -x 9
+    if [[ -e $append_file || -L $append_file ]]; then
+        if [[ ! -f $append_file || ! -r $append_file ]]; then
+            printf 'Pi kit: cannot read %s as a regular file\n' "$append_file" >&2
+            exit 1
+        fi
+        if [[ $(<"$append_file") != *"$policy"* ]]; then
+            printf '\n\n%s\n' "$policy" >> "$append_file"
+        fi
+    else
+        printf '%s\n' "$policy" > "$append_file"
+    fi
+) 9< "$profile"
+
+exec pi --extension "$HOME/.local/share/pi-mqtt-agents/src/index.ts" \
+    --extension "$startup_dir/mqtt-policy.ts" "$@"

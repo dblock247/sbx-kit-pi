@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( EUID == 0 )); then
+    echo 'Run sandbox-browser as agent, not root.' >&2
+    exit 1
+fi
+
+profile=/home/agent/.chrome-profile
+case "${1:-}" in
+    start|display)
+        if (( $# > 2 )) || [[ -n "${2:-}" && "$2" != --no-sandbox ]]; then
+            echo 'Usage: sandbox-browser start [--no-sandbox]' >&2
+            exit 2
+        fi
+        ;;
+    tunnel)
+        exec socat STDIO TCP4:127.0.0.1:6080
+        ;;
+    *)
+        echo 'Usage: sandbox-browser start [--no-sandbox]' >&2
+        exit 2
+        ;;
+esac
+
+if [[ "$1" == start ]]; then
+    test -w "$profile" || { echo "Browser profile is not writable: $profile" >&2; exit 1; }
+    exec flock --nonblock --no-fork "$profile/.sandbox-browser.lock" \
+        xvfb-run -a -s '-screen 0 1440x900x24 -nolisten tcp' "$0" display "${@:2}"
+fi
+
+pids=()
+trap 'if ((${#pids[@]})); then kill "${pids[@]}" 2>/dev/null || true; wait "${pids[@]}" 2>/dev/null || true; fi' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+x11vnc -display "$DISPLAY" -localhost -listen 127.0.0.1 -no6 -rfbport 5900 -forever -shared -nopw &
+pids+=("$!")
+websockify --web /usr/share/novnc 127.0.0.1:6080 127.0.0.1:5900 &
+pids+=("$!")
+"$CHROME_BIN" --user-data-dir="$profile" --remote-debugging-address=127.0.0.1 \
+    --remote-debugging-port=9222 --disable-dev-shm-usage --no-first-run "${@:2}" about:blank &
+pids+=("$!")
+wait -n "${pids[@]}"

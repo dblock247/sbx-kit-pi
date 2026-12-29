@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( EUID == 0 )); then
+    echo 'Run Chromium as agent, not root.' >&2
+    exit 1
+fi
+
+# The sandbox injects its HTTPS proxy CA after the image is built. Chromium uses NSS.
+ca=/usr/local/share/ca-certificates/proxy-ca.crt
+if [[ -r "$ca" ]]; then
+    nssdb="$HOME/.local/share/pki/nssdb"
+    if [[ -d "$HOME/.pki/nssdb" ]]; then nssdb="$HOME/.pki/nssdb"; fi
+    (
+        umask 077
+        mkdir -p "$nssdb"
+        (
+            flock 9
+            db="sql:$nssdb"
+            if [[ ! -f "$nssdb/cert9.db" ]]; then certutil -N -d "$db" --empty-password; fi
+            nickname="Sandbox HTTPS proxy $(sha256sum < "$ca" | cut -d' ' -f1)"
+            if ! certutil -L -d "$db" -n "$nickname" >/dev/null 2>&1; then
+                certutil -A -d "$db" -n "$nickname" -t 'C,,' -i "$ca"
+            fi
+        ) 9>"$nssdb/.sandbox-chromium-ca.lock"
+    )
+fi
+
+exec /opt/ms-playwright/chromium-bin "$@"

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "omlx": {
+      "name": "oMLX",
+      "baseUrl": "http://host.docker.internal:8000/v1",
+      "api": "openai-completions"
+    }
+  }
+}

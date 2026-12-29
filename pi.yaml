@@ -1,0 +1,81 @@
+# syntax=docker/sandbox-kit:3
+# https://github.com/docker/sandbox-kit-spec/blob/main/docs/spec/SPEC-v3.md
+schemaVersion: "3"
+kind: workload
+displayName: Pi Agent
+description: The Pi coding agent.
+
+args:
+  version:
+    default: "1.7.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    buildArg: PI_VERSION
+
+provides: ["pi@${{ kit.args.version }}"]
+capabilities:
+  # - type: com.docker.sandbox/network-policy@2
+  # - type: com.docker.sandbox/credential@1
+  # - type: com.docker.sandbox/volume@1
+  # - type: com.docker.sandbox/port@1
+  # - type: com.docker.sandbox/lifesycle@1
+  # - type: com.docker.sandbox/agent-context@1
+  # - type: com.docker.sandbox/agent-skills@1
+  # - type: com.docker.sandbox/resources@1
+  - type: com.docker.sandbox/sbx@1
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.chrome-profile
+      mode: "0700"
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - localhost
+          - host.docker.internal
+          - www.superlogical.com:443
+          - pi.dev:443
+          - auth.openai.com
+          - api.openai.com
+          - chatgpt.com
+          - registry.npmjs.org
+          - builds.dotnet.microsoft.com
+          - download.docker.com
+          - dot.net
+          - raw.githubusercontent.com
+          - github.com
+          - aka.ms
+          - ci.dot.net
+          - mcp.exa.ai
+          - github.com
+          - api.github.com
+          - api.individual.githubcopilot.com
+          - emqx.elbee.dev
+          - api.nuget.org
+          - ui.shadcn.com
+          - ui-sdk.dev
+  - type: com.docker.sandbox/agent-context@1
+    config:
+      filename: AGENTS.md
+      contentFile: ./context.md
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Seed a mounted Pi profile without replacing existing files
+          user: "1000"
+          command: |-
+            set -eu
+            profile="$HOME/.pi/agent"
+            mkdir -p "$profile"
+            for entry in models.json settings.json; do
+              [ -e "$profile/$entry" ] || [ -L "$profile/$entry" ] || cp "/usr/local/share/pi/agent/$entry" "$profile/"
+            done
+        - description: Link Claude to the generated agent context
+          user: "1000"
+          env: [WORKSPACE_DIR]
+          command: |-
+            [ -n "${WORKSPACE_DIR:-}" ] || exit 0
+            link="$HOME/.claude/CLAUDE.md"
+            mkdir -p "$HOME/.claude" || exit 1
+            if [ ! -e "$link" ] && [ ! -L "$link" ]; then
+              ln -sT "$(dirname "$WORKSPACE_DIR")/AGENTS.md" "$link"
+            fi

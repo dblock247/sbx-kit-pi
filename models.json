@@ -1,0 +1,25 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "oMLX": {
+      "baseUrl": "http://host.docker.internal:8000/v1",
+      "api": "openai-completions",
+      "models": [
+        { "id": "Qwen4-35B-A3B-oQ4e-mtp" },
+        { "id": "GLM-5.3-Flash-oQ4e-mtp" },
+        { "id": "Qwen4-35B-A3B-MLX-Serve-8bit" },
+        { "id": "Qwen4-35B-A3B-8bit" },
+        { "id": "Qwen4-35B-A3B-oQ6e-mtp" },
+        { "id": "Qwen4-35B-A3B-oQ8e-mtp" },
+        { "id": "Qwen4-35B-A3B" },
+        { "id": "GLM-5.3-Flash-oQ4e-mtp" },
+        { "id": "GLM-5.3-Flash-oQ5e-mtp" },
+        { "id": "DeepSeek-V4-Flash-0731-oQ4e-mtp" },
+        { "id": "gemma-4-26B-A4B-it-oQ8e-mtp" },
+        { "id": "Qwen3.8-Flash-Next-oQ8e-mtp" },
+        { "id": "Qwen3.8-Flash-Next-oQ4e-mtp" }
+      ]
+    }
+  }
+}
+cp 

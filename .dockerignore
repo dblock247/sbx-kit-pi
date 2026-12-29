@@ -1,0 +1,7 @@
+# Allow only kit inputs; keep sbxenv.yaml and other local configuration out.
+*
+!pi.yaml
+!pi.dockerfile
+!context.md
+!files/
+!files/**
