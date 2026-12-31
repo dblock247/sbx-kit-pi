@@ -124,6 +124,17 @@ After Pi first launches, verify the configured packages with
 `sbx exec pi-local -- pi list`. For a published kit, use `pi-remote` or the name
 configured in `sbxenv.yaml`.
 
+## Shell and editor configuration
+
+The image checks out [`dblock247/dots`](https://github.com/dblock247/dots) at
+`DOTFILES_REV` in `pi.dockerfile` into `~/.dots`. GNU Stow links its files into
+`/home/agent`, and a Zsh launch during the build installs the configured Zim
+modules. Zim provides the Git aliases; the dotfiles also configure Starship.
+Add machine-specific aliases to `~/.aliases.local` if needed.
+
+The Neovim configuration is linked too. Neovim installs its own plugins on
+first launch; it needs network access for that step.
+
 ## Use Rex from Pi
 
 The image runs `rex skill setup --agent pi`. Start a new Pi session in a Rex

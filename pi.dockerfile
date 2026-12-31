@@ -6,6 +6,7 @@ ARG NODE_VERSION=26.7.0
 ARG NVM_VERSION=v0.40.7
 ARG DOTNET_CHANNEL=11.0
 ARG PLAYWRIGHT_VERSION=1.66.0
+ARG DOTFILES_REV=be60d5912c097215f824dfe518d3ed67bdcd72e6ee22017730073497e9330c2e
 
 ENV NVM_DIR=/home/agent/.nvm
 ENV DOTNET_ROOT=/home/agent/.dotnet
@@ -20,7 +21,10 @@ RUN apt-get update \
         bash \
         ca-certificates \
         curl \
+        gcc \
         git \
+        make \
+        neovim \
         passwd \
         tar \
         gzip \
@@ -28,9 +32,13 @@ RUN apt-get update \
         fd-find \
         jq \
         libatomic1 \
+        libc6-dev \
         libicu78 \
         libnss3-tools \
         ripgrep \
+        stow \
+        tree-sitter-cli \
+        unzip \
         vim \
         zsh \
         iputils-ping \
@@ -47,6 +55,10 @@ RUN apt-get update \
     && curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh -s -- --tarball \
     && rex version
 
+# Let Zim initialize completions, while keeping the kit toolchain available to Zsh.
+RUN printf '\nskip_global_compinit=1\n[ ! -r "$HOME/.config/vite-plus/env" ] || . "$HOME/.config/vite-plus/env"\n' >> /etc/zsh/zshenv \
+    && printf '\n[ ! -s "$NVM_DIR/nvm.sh" ] || . "$NVM_DIR/nvm.sh"\n' >> /etc/zsh/zshrc
+
 RUN groupmod --new-name agent ubuntu \
     && usermod --login agent --home /home/agent --move-home --shell /usr/bin/zsh ubuntu \
     && mkdir -p /home/agent/workspace /home/agent/.local/bin \
@@ -55,7 +67,6 @@ RUN groupmod --new-name agent ubuntu \
     && install -d -m 0700 /home/agent/.chrome-profile \
     && chown -hR agent:agent /home/agent
 
-COPY --chown=agent:agent files/.aliases /home/agent/
 COPY files/fonts/ /usr/local/share/
 
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
@@ -72,9 +83,15 @@ USER agent
 ENV IS_SANDBOX=1
 ARG PI_VERSION=1.7.0
 
+# Vite+ writes a personal zshenv. Use the global zshenv above to load Vite+
+# instead, leaving the personal file for Stow.
+RUN test ! -e "$HOME/.zshenv" && test ! -L "$HOME/.zshenv" \
+    && curl -fsSL https://vite.plus | bash \
+    && test -s "$HOME/.config/vite-plus/env" \
+    && rm -f "$HOME/.zshenv"
+
 RUN unset NPM_CONFIG_PREFIX npm_config_prefix \
     && mkdir -p "$NVM_DIR" \
-    && curl -fsSL https://vite.plus | bash \
     && curl -fsSL \
         "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" \
         | PROFILE=/dev/null NODE_VERSION= bash \
@@ -92,10 +109,13 @@ RUN unset NPM_CONFIG_PREFIX npm_config_prefix \
     && bash /tmp/dotnet-install.sh \
         --channel "$DOTNET_CHANNEL" \
         --install-dir "$DOTNET_ROOT" \
-    && rm /tmp/dotnet-install.sh \
-    && sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended \
-    && printf '\n[ -s "$NVM_DIR/nvm.sh" ] && source "$NVM_DIR/nvm.sh"\n[ -f ~/.aliases ] && source ~/.aliases\n' >> ~/.zshrc \
-    && printf '\neval "$(starship init zsh)"' >> ~/.zshrc
+    && rm /tmp/dotnet-install.sh
+
+# Stow the pinned dotfiles and install Zim modules before publishing the image.
+RUN git clone https://github.com/dblock247/dots.git "$HOME/.dots" \
+    && git -C "$HOME/.dots" checkout --detach "$DOTFILES_REV" \
+    && (cd "$HOME/.dots" && stow --no-folding .) \
+    && zsh -lic 'test -s "$ZIM_HOME/init.zsh" && alias dots >/dev/null && starship prompt >/dev/null'
 
 USER root
 RUN HOME=/root npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium \
