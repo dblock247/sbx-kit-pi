@@ -6,7 +6,6 @@ ARG NODE_VERSION=26.7.0
 ARG NVM_VERSION=v0.40.7
 ARG DOTNET_CHANNEL=11.0
 ARG PLAYWRIGHT_VERSION=1.66.0
-ARG DOTFILES_REV=be60d5912c097215f824dfe518d3ed67bdcd72e6ee22017730073497e9330c2e
 
 ENV NVM_DIR=/home/agent/.nvm
 ENV DOTNET_ROOT=/home/agent/.dotnet
@@ -111,9 +110,8 @@ RUN unset NPM_CONFIG_PREFIX npm_config_prefix \
         --install-dir "$DOTNET_ROOT" \
     && rm /tmp/dotnet-install.sh
 
-# Stow the pinned dotfiles and install Zim modules before publishing the image.
-RUN git clone https://github.com/dblock247/dots.git "$HOME/.dots" \
-    && git -C "$HOME/.dots" checkout --detach "$DOTFILES_REV" \
+# Stow the latest dotfiles and install Zim modules before publishing the image.
+RUN git clone --depth=1 https://github.com/dblock247/dots.git "$HOME/.dots" \
     && (cd "$HOME/.dots" && stow --target="$HOME" --no-folding .) \
     && zsh -lic 'test -s "$ZIM_HOME/init.zsh" && alias dots >/dev/null && starship prompt >/dev/null'
 
