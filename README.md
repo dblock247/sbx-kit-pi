@@ -142,14 +142,6 @@ terminal and use `/skill:rex` to load the guide explicitly. Pi has no Rex
 startup hook. From inside the sandbox, `rex skill status` checks installation
 and `rex --autostart=false whoami --json` checks access to the active Rex session.
 
-## Find the bundled UI SDK source
-
-Inside the sandbox, print the path to the Vercel Labs UI SDK checkout:
-
-```bash
-OPENSRC_HOME="$HOME/.local/share/opensrc-bundled" opensrc path https://github.com/vercel-labs/ui
-```
-
 ## Test MediQ.UI in Chromium
 
 See [browser testing and manual sign-in](browser.md) for Karma, noVNC, and

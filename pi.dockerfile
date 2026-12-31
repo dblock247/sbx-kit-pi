@@ -114,7 +114,7 @@ RUN unset NPM_CONFIG_PREFIX npm_config_prefix \
 # Stow the pinned dotfiles and install Zim modules before publishing the image.
 RUN git clone https://github.com/dblock247/dots.git "$HOME/.dots" \
     && git -C "$HOME/.dots" checkout --detach "$DOTFILES_REV" \
-    && (cd "$HOME/.dots" && stow --no-folding .) \
+    && (cd "$HOME/.dots" && stow --target="$HOME" --no-folding .) \
     && zsh -lic 'test -s "$ZIM_HOME/init.zsh" && alias dots >/dev/null && starship prompt >/dev/null'
 
 USER root
@@ -127,9 +127,6 @@ RUN HOME=/root npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps 
 COPY --chmod=0755 files/chromium files/sandbox-browser /usr/local/bin/
 USER agent
 RUN "$CHROME_BIN" --version
-
-# Keep bundled sources visible when ~/.opensrc is bind-mounted.
-RUN OPENSRC_HOME="$HOME/.local/share/opensrc-bundled" opensrc fetch https://github.com/vercel-labs/ui
 
 # Install a reference copy; mounted projects manage their own dependencies.
 RUN npm install --prefix "$HOME/.local/share/ui-sdk" --ignore-scripts \
