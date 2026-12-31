@@ -1,7 +1,8 @@
 /q# Docker Sandbox Kit for Pi
 
-The kit image provides Pi and its bundled extensions: Ponytail, Pi Subagents,
-Pi Web Access, Pi Intercom, Pi oMLX, and Pi MQTT Agents. Each sandbox keeps its own Pi
+The kit image provides Pi and bundled MQTT Agents. Pi installs the kit's
+other default extensions on first launch: Ponytail, Pi Subagents,
+Pi Web Access, Pi Intercom, and Pi oMLX. Each sandbox keeps its own Pi
 settings, credentials, and sessions. Run the commands below from this
 repository's root. The kit has its own release version, independent of the Pi
 version selected by `args.version` in [`pi.yaml`](pi.yaml). Use a new kit version
@@ -31,17 +32,40 @@ The `alpha`, `beta`, `preview`, `rc`, and `RC` suffixes can stand alone or
 include a number, such as `-preview1` or `-preview.1`. Publishing a GitHub release for an
 already-pushed tag does not trigger the workflow.
 
-### Local Docker Buildx
+### Manual build without pushing
 
 The root [`pi.yaml`](pi.yaml) manifest uses the companion
-[`pi.dockerfile`](pi.dockerfile). To check the build locally without publishing:
+[`pi.dockerfile`](pi.dockerfile). To test the same two platforms as a release
+without exporting the finished images or pushing to Docker Hub:
 
 ```bash
-docker buildx build -f pi.yaml -t sbx-pi:local .
+docker buildx build \
+    --platform linux/amd64,linux/arm64 \
+    -f pi.yaml \
+    --no-cache \
+    --pull \
+    --output=type=cacheonly .
 ```
 
-To publish, replace `vX.Y.Z` with the kit release version. For a prerelease,
-omit the `-t dblock247/sbx-pi:latest` line:
+If you only want an image for your own machine, build one platform and use
+`--load` instead. This Apple Silicon example adds the image to `docker images`
+without pushing it:
+
+```bash
+docker buildx build --platform linux/arm64 -f pi.yaml -t sbx-pi:local --load .
+```
+
+For the local `--load` command, use `linux/amd64` instead on an Intel or AMD
+machine. To build and run directly in Docker Sandbox, see
+[Run the sandbox](#run-the-sandbox).
+
+### Manual publish to Docker Hub
+
+To publish from your own machine instead of GitHub Actions, sign in with
+`docker login` using an account that can push to `dblock247/sbx-pi`. The command
+below publishes `linux/amd64` and `linux/arm64` under the same tag. Replace
+`vX.Y.Z` with the kit release version. For a prerelease, omit the
+`-t dblock247/sbx-pi:latest` line:
 
 ```bash
 docker buildx build \
@@ -80,21 +104,25 @@ To keep Pi logged in across sandbox recreation, configure a writable mount
 under `additionalWorkspaces` in `sbxenv.yaml` from your host's `~/.pi/agent`
 (use its absolute path) to `/home/agent/.pi/agent`.
 
-Use a kit build that includes the profile seed hook. On creation, it copies
-only missing `models.json` and `settings.json`, using the files from
-`files/agent/`. Your credentials and sessions are shared with the host;
-run `/login` only if the profile doesn't already have a working login.
-The mount hides the kit's other bundled Pi packages; the hook does not copy
-those. MQTT still loads from the kit image. Host-installed packages with
-native dependencies may not work inside the Linux sandbox.
+On sandbox creation, the kit copies missing `models.json` and `settings.json`
+from `files/agent/`. For an existing profile, it also adds any missing default
+npm package entries once without replacing your settings or existing package
+versions. Later recreations won't add back a package you removed. Your login
+and sessions stay in the mounted profile; run `/login` only if you don't
+already have a working login.
 
-Put shared defaults such as `settings.json`, `models.json`, and `prompts/`
-under `files/agent/`. The Dockerfile copies that folder's contents into
-`/home/agent/.pi/agent/` before `pi install` adds the bundled package entries.
-Do not include credentials, sessions, caches, or installed dependencies.
+Pi downloads missing npm packages on first launch. After that, run
+`pi update --extensions` inside the sandbox to update them without rebuilding
+the kit image. MQTT still loads from the kit image and updates with the kit.
+Keep the mounted profile local to each machine and use it only with Linux Pi
+if it contains Linux-installed packages.
 
-Verify the bundled packages with `sbx exec pi-local -- pi list`.
-For a published kit, use `pi-remote` or the name configured in `sbxenv.yaml`.
+Put kit defaults under `files/agent/`. Do not include credentials, sessions,
+caches, or installed dependencies.
+
+After Pi first launches, verify the configured packages with
+`sbx exec pi-local -- pi list`. For a published kit, use `pi-remote` or the name
+configured in `sbxenv.yaml`.
 
 ## Use Rex from Pi
 

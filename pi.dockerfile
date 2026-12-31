@@ -118,7 +118,7 @@ RUN npm install --prefix "$HOME/.local/share/ui-sdk" --ignore-scripts \
     && npx --yes skills@latest add vercel-labs/ui --skill ui-sdk --global --agent pi --yes --copy --no-telemetry \
     && test -s "$HOME/.agents/skills/ui-sdk/SKILL.md"
 
-# Seed the profile before Pi adds the bundled packages to settings.json.
+# Pi installs the default npm packages into the active profile on first launch.
 COPY --chown=agent:agent files/agent/ /home/agent/.pi/agent/
 COPY files/agent/models.json files/agent/settings.json /usr/local/share/pi/agent/
 COPY --chown=agent:agent files/mqtt/ /home/agent/.local/share/pi-mqtt-agents/
@@ -128,13 +128,6 @@ RUN rex skill setup --agent pi \
 
 RUN npm ci --prefix /home/agent/.local/share/pi-mqtt-agents \
     --omit=dev --omit=peer --ignore-scripts
-
-# Pi stores both the package list and npm modules under $HOME/.pi/agent.
-RUN pi install npm:@dietrichgebert/ponytail --no-approve \
-    && pi install npm:pi-subagents --no-approve \
-    && pi install npm:pi-web-access --no-approve \
-    && pi install npm:pi-intercom --no-approve \
-    && pi install npm:@rolemodel/pi-omlx --no-approve
 
 # Fix only mismatches to avoid copying the installed toolchains into another layer.
 USER root
@@ -147,6 +140,6 @@ VOLUME ["/home/agent/.chrome-profile"]
 WORKDIR /home/agent/workspace
 # Install the policy after mounts are in place, then load MQTT from the image.
 COPY --chmod=0755 files/startup/start-pi /usr/local/share/pi/startup/
-COPY files/startup/APPEND_SYSTEM.md files/startup/mqtt-policy.ts /usr/local/share/pi/startup/
+COPY files/startup/APPEND_SYSTEM.md files/startup/mqtt-policy.ts files/startup/seed-pi-packages.mjs /usr/local/share/pi/startup/
 ENTRYPOINT ["/usr/local/share/pi/startup/start-pi"]
 CMD []
